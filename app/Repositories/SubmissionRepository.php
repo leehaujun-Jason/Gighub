@@ -28,10 +28,44 @@ class SubmissionRepository
         foreach ($attempts as &$attempt) {
             $attempt['links'] = $byAttempt[$attempt['id']] ?? [];
         }
+        unset($attempt);
+        if ($this->attachmentsEnabled) {
+            $query = $this->pdo->prepare("SELECT f.id, f.work_submission_id, f.original_name, f.size_bytes
+                FROM uploaded_files f JOIN work_submissions s ON s.id = f.work_submission_id
+                WHERE s.job_id = ? AND f.purpose = 'work_submission' AND f.status = 'active'
+                ORDER BY f.id");
+            $query->execute([$jobId]);
+            $byAttempt = [];
+            foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $file) {
+                $byAttempt[$file['work_submission_id']][] = $file;
+            }
+            foreach ($attempts as &$attempt) {
+                $attempt['attachments'] = $byAttempt[$attempt['id']] ?? [];
+            }
+            unset($attempt);
+        }
         return $attempts;
     }
 
-    public function __construct(protected readonly PDO $pdo) {}
+    public function __construct(protected readonly PDO $pdo, private readonly bool $attachmentsEnabled = false) {}
+
+    public function addAttachment(int $submissionId, int $owner, array $file): void
+    {
+        $query = $this->pdo->prepare("INSERT INTO uploaded_files
+            (owner_user_id, purpose, work_submission_id, storage_key, original_name, mime_type, size_bytes, sha256, status)
+            VALUES (?, 'work_submission', ?, ?, ?, ?, ?, ?, 'active')");
+        $query->execute([$owner, $submissionId, $file['key'], $file['name'], $file['type'], $file['size'], $file['sha256']]);
+    }
+
+    public function attachment(int $jobId, int $submissionId, int $id): array|false
+    {
+        $query = $this->pdo->prepare("SELECT f.storage_key, f.original_name, f.size_bytes
+            FROM uploaded_files f JOIN work_submissions s ON s.id = f.work_submission_id
+            WHERE f.id = ? AND s.id = ? AND s.job_id = ? AND s.status <> 'draft'
+            AND f.purpose = 'work_submission' AND f.status = 'active'");
+        $query->execute([$id, $submissionId, $jobId]);
+        return $query->fetch(PDO::FETCH_ASSOC);
+    }
 
     public function job(int $jobId, bool $lock = false): array|false
     {

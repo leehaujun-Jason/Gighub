@@ -43,8 +43,11 @@ class EscrowService
         }
 
         if(PaymentMoney::progressive($job)&&(count($milestones)>2||PaymentMoney::sen((string)$bid['amount'])<1000))throw new EscrowException(['form'=>'Progressive contracts require RM10.00 and one or two milestones.'],422);
-        $this->escrows->ensureWallet($clientId);
+        // Preview is read-only; the funding POST initializes under its existing locks.
         $wallet = $this->escrows->getWallet($clientId);
+        if ($wallet === false) {
+            $wallet = ['user_id' => $clientId, 'balance' => '0.00', 'updated_at' => null];
+        }
         $balance = (string)($wallet['balance'] ?? '0.00');
         $bidAmount = PaymentMoney::decimal(PaymentMoney::sen((string)$bid['amount']));
         $isSufficient = bccomp($balance, $bidAmount, 2) >= 0;

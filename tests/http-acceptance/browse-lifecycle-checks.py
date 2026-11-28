@@ -57,6 +57,10 @@ class MemoryPath:
     def with_name(self, name): return MemoryPath(self.value.rsplit('/', 1)[0] + '/' + name)
     def resolve(self, strict=False): return self
     def exists(self): return self.value in files
+    def mkdir(self, exist_ok=False):
+        if self.exists(): raise FileExistsError()
+        files[self.value] = '<directory>'
+    def rmdir(self): del files[self.value]
     def read_text(self): return files[self.value]
     def read_bytes(self): return files[self.value].encode()
     def open(self, mode, encoding=None):
@@ -109,4 +113,15 @@ with patch.object(scope['pathlib'], 'Path', MemoryPath), patch.object(scope['os'
         check(True)
     else:
         check(False)
+with patch.object(scope['pathlib'], 'Path', MemoryPath), patch.object(scope['os'], 'getpid', return_value=123):
+    for marker in ('prestart.lock', 'prestart-recovery-claimed.json'):
+        reset_memory()
+        files[str(directory / marker)] = '{}'
+        try:
+            scope['BrowseLifecycle'](directory, run, []).begin()
+        except (ValueError, FileExistsError):
+            check(True)
+        else:
+            check(False)
+        check(not (directory / 'browse-startup.json').exists())
 print(f'PASS: {checks} lifecycle offline checks; no runtime or database.')

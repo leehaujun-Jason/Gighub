@@ -1,0 +1,57 @@
+# Milestone and final deliverable attachments
+
+**Implemented and verified in isolation. Activation is pending for normal GigHub.** The attachment control appears when `submission_attachment_directory` is configured. The current normal setting is empty.
+
+Both submission types already use `work_submissions`. The existing `uploaded_files` table has the required size, MIME, original name, storage key, SHA-256 and timestamp fields. Its composite foreign key binds the file to the submission ID and its author. On `gighub_dev` the table exists, has zero work-submission attachment rows and the runtime already has SELECT and INSERT (alongside its existing UPDATE). The feature needs no migration or new development grant. Descriptions remain mandatory under the current database constraint. A description alone is still allowed, and both the optional deliverable URL and labeled links are available.
+
+The shared picker supports multiple files, drag and drop, individual removal, and a selected-file byte meter. It keeps valid selections when other selections fail validation. A native multiple-file input provides a fallback. The application uses binary byte limits of 52,428,800 per file and 104,857,600 combined. Server validation uses PHP upload status, actual file size, an extension allowlist and content checks. ZIP directory parsing and Office package checks leave uploads unextracted. The legacy Office check requires the matching MIME and OLE signature. The files remain untrusted and are served only as downloads.
+
+After the existing project, role and workflow guards, uploads and metadata are associated with the exact attempt within the existing submission transaction. The server copies each file to a randomly named private file using exclusive creation. Known rollbacks clean up files from that request. If commit or rollback cannot be confirmed, the application logs the affected keys for reconciliation before anyone removes them. A crash can leave an unreferenced file, so reconcile directory keys against metadata under a writer fence before cleaning up any such file. Historical attempts keep their original attachments. Access follows submission visibility for the owning Client and assigned Freelancer. The current submission service has no general Admin download permission.
+
+## Files
+
+| Area | Files |
+| --- | --- |
+| Submission flow | `app/Controllers/SubmissionController.php`, `app/Services/SubmissionService.php`, `app/Services/SubmissionValidator.php` |
+| Storage and metadata | `app/Services/SubmissionAttachmentStorage.php`, `app/Repositories/SubmissionRepository.php`, `app/Repositories/MilestoneRepository.php` |
+| Forms and history | `app/Views/freelancer/submissions/create.php`, `app/Views/freelancer/submissions/final.php`, `app/Views/partials/submission-attachment-fields.php`, `app/Views/partials/submission-deliverable-fields.php`, `app/Views/partials/submission-links.php` |
+| Assets | `public/assets/submission-attachments.css`, `public/assets/submission-attachments.js` |
+| Routing and configuration | `bootstrap/app.php`, `public/index.php`, `config/defaults.php`, `config/local.example.php` |
+| Tests | `tests/submissions.php`, `tests/submission-attachment-limits.php`, `tests/submission-attachment-http-fixture.php`, `tests/submission-attachments-http.py` |
+
+## Results
+
+- 252 existing offline submission checks and seven byte-boundary checks passed.
+- 31 loopback multipart checks passed with synthetic sessions, real PHP uploads and private disk storage. They covered both submission types, ZIP, five files, spoofed types, empty and partial uploads, six files, request size after PHP discards the POST body, CSRF, replay, cross-project and cross-attempt access, historical downloads and injected metadata and storage failures.
+- 34 PHP CGI multipart checks passed. This exercised actual 50 MiB per-file and 100 MiB combined limits, one byte above both limits, and a request above PHP's 128 MiB limit. The Windows loopback server timed out on large transfers. CGI provided real multipart parsing and file writes without that network transport.
+- The synthetic HTTP fixture used repository and transaction mocks. Full MariaDB attachment writes were unavailable because `gighub_schema_test` lacks `work_submission_links` and the required submission and attachment writes. The new read queries executed successfully using the normal runtime account in a read-only transaction.
+- Browser evidence covers the Milestone form at 1280 px and Final Deliverable at 390 px, multiple file selection, removal, live count and byte totals, meter value and no horizontal overflow at 390 px. Physical operating-system drag and drop, the visible in-flight submit state, and a positive sample for each of the legacy Office formats were not verified.
+- PHP lint, JavaScript syntax and `git diff --check` passed. Fresh development checks at 10:34:56 and 10:37:16 MYT matched across schema/data, grants and configuration. The development database has 35 tables and seven triggers. Wallet, Banking, escrow and disbursement reconciliation each returned zero violations. Banking and Progressive Payments were enabled.
+
+Evidence is under `C:\Users\Acer\.codex\visualizations\2026\11\21\01a1fe59-5af6-7ce3-bc4e-4588aeb8d639\submission-attachments`. It includes the screenshots, both multipart test logs and the final read-only financial verification. The loopback PHP test server was stopped.
+
+## Activation and recovery
+
+1. Approve provisioning `C:\MariaDB_Recovery\GigHub_Clean_Test\private\submission-attachments` outside all web roots and aliases. The path was absent. Apache runs as `LAPTOP-2858CI86\Acer`. Restrict the new directory to that identity for read, creation, update and rollback deletion, with Full Control for SYSTEM and Administrators. Verify create, write, read, delete and direct HTTP denial from the actual Apache context. Confirm the path and ancestors have no unexpected reparse points.
+2. Approve updating `C:\xampp\php\php.ini` to `upload_max_filesize=50M` and `post_max_size=128M`, retaining `max_file_uploads=20`. The loaded CLI configuration file reports 40M, 64M and 20. Apache's configuration loads XAMPP's PHP module, but effective live PHP values and write access to the new target could not be confirmed. Verify those after the approved Apache reload, along with request limits, timeouts and space in `C:\xampp\tmp` and the private storage target. Treat any further changes as separate decisions.
+3. Verify live-shaped submission writes in an approved isolated MariaDB environment with the required schema and grants. Exercise real metadata rollback and reconcile its financial records. Then set only `submission_attachment_directory` in normal private local configuration and verify both normal workflows with the approved checks.
+4. The existing 35-table/seven-trigger database backup helper includes `uploaded_files` in its full-schema dump. Preserve that helper and add a paired private file copy to the operating procedure. Under a verified submission write fence, take the database dump and a copy of the attachment directory, preserve their identities together, and compare every active submission attachment's key, length and SHA-256 to its metadata. Independently restore the paired artifacts into isolated targets and repeat the comparison before trusting a recovery set. Retain the SQL dump and private files together.
+
+## Controlled activation checkpoint — 28 November 2026
+
+Normal attachments are **enabled for Milestone and Final Deliverable submissions**. Authenticated rendering in normal GigHub has the coverage limits recorded below.
+
+- **MariaDB integration passed.** Migration 012 and the approved table-specific grants were applied to `gighub_schema_test` only. Real multipart submissions created milestone attempt 1, revised milestone attempt 2, and final attempt 3. Both project roles could download the saved files. A real duplicate key error on the second attachment rolled back the submission and removed both newly stored files.
+- **Paired recovery passed.** The dedicated restore account has only the approved privileges on `gighub_bankrestore_24c813b9782a4875bf70c691`. The isolated backup covered 10 linked tables and the three synthetic files. The restore compared schema, records, foreign keys and file SHA-256 values and verified authorized downloads. The first import stopped on a column-name validation rule. The corrected retry verified that all tables created by the first attempt matched the expected empty schema before loading data. The Banking restore verifier was used only to check the account's grants.
+- **Apache and storage passed.** The dedicated private attachment directory has a protected ACL with Modify for the Apache identity and Full Control for SYSTEM and Administrators. `php.ini` was backed up privately and updated to 50M uploads, 128M POST and the existing limit of 20 files. Apache restarted through XAMPP after its Windows service command was inapplicable. A temporary protected localhost probe used Apache's actual PHP runtime to upload, read, verify and delete a synthetic file. The probe was removed and returned 404 afterwards. GigHub health returned HTTP 200.
+- **Navigation passed in desktop Chrome.** In both isolated submission forms, the skip link moved focus to `main-content`, the attachment area was visible below the sticky header when scrolled into view, and there was no horizontal overflow. No layout fix was needed. Automation could not complete the cross-window Explorer-to-Chrome drag.
+- **Development financial reconciliation passed.** At 11:07:26 MYT the full schema and data fingerprint matched the earlier snapshot. Development retained 35 tables and seven triggers and the same runtime grant fingerprint. Wallet, Banking, escrow and disbursement checks each returned zero violations. Banking and Progressive Payments remain enabled.
+
+Private activation evidence is in `C:\MariaDB_Recovery\GigHub_Clean_Test\private\attachments-activation-20261128`. It includes the original PHP configuration, the Apache result, the paired fixture and the recovery scripts. Isolated fixture data was retained for verification.
+
+### Activation result
+
+- The owner performed the physical Windows file drop. Chrome showed `Documentation.txt` in the selected list with one of five files, 43 bytes in the total and meter, and the unsubmitted Final Deliverable form still open.
+- Activation changed only the `submission_attachment_directory` setting in normal `config/local.php`. The previous file is backed up as `local-before-attachment-activation.php` in the private evidence directory. Apache health and the attachment JavaScript returned HTTP 200.
+- Both normal GET routes redirected an unauthenticated browser to sign-in. A read-only check with the configured normal database account confirmed an eligible Milestone context. The browser had no signed-in session for the assigned Freelancer, and the normal database had no eligible Final Deliverable context. Neither authenticated normal form was rendered. The previously completed isolated rendering, workflow and real MariaDB submission tests provide the positive evidence for both forms. No normal forms were submitted and no projects were modified to create eligibility.
+- At 11:25:14 MYT, the post-activation schema/data and runtime grant fingerprints matched the pre-activation snapshot. Wallet, Banking, escrow and disbursement reconciliation each returned zero violations. Banking and Progressive Payments remain enabled.

@@ -8,6 +8,10 @@
     <link rel="stylesheet" href="assets/components.css?v=1">
     <link rel="stylesheet" href="assets/shared-shell.css?v=1">
     <link rel="stylesheet" href="assets/submissions.css?v=2">
+    <?php if ($attachmentsEnabled ?? false): ?>
+        <link rel="stylesheet" href="assets/submission-attachments.css?v=1">
+        <script src="assets/submission-attachments.js?v=1" defer></script>
+    <?php endif; ?>
 </head>
 <body class="gh-shell">
 <?php require dirname(__DIR__, 2) . '/partials/header.php'; ?>
@@ -62,22 +66,23 @@
             </div>
         <?php endif; ?>
 
-        <form method="post" action="?route=/freelancer/milestones/submit" class="gh-submission-form">
+        <form method="post" action="?route=/freelancer/milestones/submit" class="gh-submission-form"<?= ($attachmentsEnabled ?? false) ? ' enctype="multipart/form-data" data-file-submission' : '' ?>>
             <input type="hidden" name="csrf_token" value="<?= $escape($token) ?>">
             <input type="hidden" name="job_id" value="<?= (int)$job['id'] ?>">
             <input type="hidden" name="milestone_id" value="<?= (int)$milestone['id'] ?>">
 
-            <?php require dirname(__DIR__, 2) . '/partials/submission-link-fields.php'; ?>
+            <?php if (!($attachmentsEnabled ?? false)) require dirname(__DIR__, 2) . '/partials/submission-link-fields.php'; ?>
 
             <div>
-                <label for="notes">Submission Notes & Deliverable Summary <span>(required)</span></label>
-                <textarea id="notes" name="notes" rows="6" required maxlength="5000" placeholder="Describe the work completed for this milestone, provide review instructions, or note important deliverables..." aria-describedby="notes-hint" <?= isset($errors['notes']) ? 'aria-invalid="true"' : '' ?>><?= $escape($old['notes'] ?? '') ?></textarea>
+                <label for="notes">Submission description <span>(required)</span></label>
+                <textarea id="notes" name="notes" rows="4" required maxlength="5000" placeholder="Describe the completed work and provide any relevant instructions..." aria-describedby="notes-hint" <?= isset($errors['notes']) ? 'aria-invalid="true"' : '' ?>><?= $escape(is_string($old['notes'] ?? null) ? $old['notes'] : '') ?></textarea>
                 <p class="hint" id="notes-hint">Provide clear instructions and summary for the client. Up to 5,000 characters.</p>
                 <?php if (isset($errors['notes'])): ?>
                     <p class="field-error"><?= $escape($errors['notes']) ?></p>
                 <?php endif; ?>
             </div>
 
+            <?php if ($attachmentsEnabled ?? false) require dirname(__DIR__, 2) . '/partials/submission-deliverable-fields.php'; ?>
             <div class="gh-submission-actions">
                 <button type="submit" class="gh-button gh-button-primary"><?= ($milestone['status'] ?? '') === 'revisions_requested' ? 'Submit Revised Deliverable' : 'Submit Work for Review' ?></button>
                 <a href="?route=/freelancer/jobs/milestones&amp;job_id=<?= (int)$job['id'] ?>" class="gh-button gh-button-secondary">Cancel and Return</a>

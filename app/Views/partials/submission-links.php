@@ -17,3 +17,12 @@ $displayedUrls = [];
         </a>
     </div>
 <?php endforeach; ?>
+<?php if (!empty($linkAttempt['attachments'])): ?>
+    <ul aria-label="Submission attachments">
+        <?php foreach ($linkAttempt['attachments'] as $attachment): ?>
+            <li><a href="?route=/submissions/attachment&amp;job_id=<?= (int)$linkAttempt['job_id'] ?>&amp;submission_id=<?= (int)$linkAttempt['id'] ?>&amp;id=<?= (int)$attachment['id'] ?>">
+                <?= $escape($attachment['original_name']) ?>
+            </a> (<?= $escape(number_format((int)$attachment['size_bytes'])) ?> bytes)</li>
+        <?php endforeach; ?>
+    </ul>
+<?php endif; ?>

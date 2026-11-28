@@ -12,6 +12,8 @@ foreach ([
     'Services/LoginValidator',
     'Services/AuthenticationService',
     'Repositories/WalletRepository',
+    'Services/PaymentMoney',
+    'Services/BankingValidator',
     'Services/WalletException',
     'Services/WalletService',
     'Controllers/WalletController',
@@ -270,8 +272,8 @@ check(str_contains($showAfter['body'], 'RM10,000.00'), 'balance RM10,000.00 disp
 check(str_contains($showAfter['body'], 'Demo Credit Claimed'), 'badge displayed');
 check(!str_contains($showAfter['body'], 'Claim RM10,000 Demo Credit'), 'claim button hidden once claimed');
 check(str_contains($showAfter['body'], '+RM10,000.00'), 'entry delta rendered');
-check(str_contains($showAfter['body'], 'Related Job'), 'Related Job column header rendered');
-check(str_contains($showAfter['body'], 'General Wallet Activity'), 'fallback General Wallet Activity rendered for demo credit');
+check(str_contains($showAfter['body'], 'Historical wallet credits'), 'Credit-only page has its wallet-credit subsection');
+check(str_contains($showAfter['body'], 'Historical wallet credits'), 'historical demo credit remains accurately labelled');
 check(str_contains($showAfter['body'], '← Back to Client Workspace'), 'default back to client workspace link rendered');
 
 $showWithJob = $controller->show(['job_id' => 2]);

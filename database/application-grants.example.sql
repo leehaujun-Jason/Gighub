@@ -34,3 +34,4 @@ GRANT SELECT, INSERT ON `gighub_local`.`dispute_investigation_attachments` TO 'g
 GRANT SELECT, INSERT ON `gighub_local`.`reviews` TO 'gighub_runtime'@'127.0.0.1';
 GRANT SELECT ON `gighub_local`.`skills` TO 'gighub_runtime'@'127.0.0.1';
 GRANT SELECT, INSERT ON `gighub_local`.`escrow_disbursements` TO 'gighub_runtime'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE ON `gighub_local`.`banking_transactions` TO 'gighub_runtime'@'127.0.0.1';

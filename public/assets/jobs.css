@@ -50,3 +50,21 @@
 .jobs-layout form[action*="/client/jobs/update"] .job-actions button[type="submit"] {
     transition: background-color .15s ease, color .15s ease;
 }
+.jobs-layout .jobs-post-heading {
+    background: var(--gh-surface);
+    border: 1px solid var(--gh-border);
+    border-radius: var(--gh-card-radius);
+    padding: clamp(1rem, 3vw, 1.5rem);
+    margin-bottom: 1.5rem;
+}
+.jobs-post-heading .jobs-page-header-title { flex-basis: auto; }
+.jobs-post-heading .jobs-page-header-title h1 {
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    line-height: 1.25;
+    margin: 0 0 .5rem;
+}
+.gh-shell .jobs-layout .job-actions button[value="save_draft"]:hover:not(:disabled) {
+    background: var(--gh-header-background);
+    color: var(--gh-green);
+    border-color: var(--gh-green);
+}

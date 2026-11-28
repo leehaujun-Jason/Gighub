@@ -9,7 +9,7 @@ use Throwable;
 
 final class WalletController
 {
-    public function __construct(private readonly AuthGuard $guard, private readonly Closure $serviceFactory) {}
+    public function __construct(private readonly AuthGuard $guard, private readonly Closure $serviceFactory, private readonly array $bankingSettings = [], private readonly ?Closure $bankingFactory = null, private readonly ?Closure $historyFactory = null) {}
 
     public function show(array $query = []): array
     {
@@ -47,6 +47,30 @@ final class WalletController
         $notice = $_SESSION['wallet_notice'] ?? null;
         unset($_SESSION['wallet_notice']);
 
+        $bankPage = max(1, min(100000, (int)($query['bank_page'] ?? 1)));
+        $escrowPage = max(1, min(100000, (int)($query['escrow_page'] ?? $page)));
+        $bankingHistoryAvailable = false;
+        $bankEntries = []; $escrowEntries = $data['entries'];
+        $bankHasNext = false; $escrowHasNext = $data['has_next'];
+        if ($this->historyFactory !== null) {
+            try {
+                $repository = ($this->historyFactory)();
+                $bankingHistoryAvailable = $repository->hasBankingHistorySchema();
+                $bankEntries = $repository->getCategorizedEntries((int)$user['id'], $bankPage, 'banking');
+                $escrowEntries = $repository->getCategorizedEntries((int)$user['id'], $escrowPage, 'escrow');
+                $bankHasNext = count($bankEntries)>20; $escrowHasNext = count($escrowEntries)>20;
+                $bankEntries = array_slice($bankEntries,0,20); $escrowEntries = array_slice($escrowEntries,0,20);
+                $data['entries'] = array_merge($bankEntries,$escrowEntries);
+            } catch (Throwable) { return self::text(503, 'Wallet history is temporarily unavailable.'); }
+        }
+        $bankingEnabled = ($this->bankingSettings['enabled'] ?? false) === true;
+        $bankingSuspended = ($this->bankingSettings['suspended'] ?? false) === true;
+        $bankingLinks = []; $bankAttempts = [];
+        // Existing 34-table installations must never query the unapplied banking schema.
+        if (($bankingEnabled || $bankingHistoryAvailable) && $this->bankingFactory !== null) {
+            try { $bankingService = ($this->bankingFactory)(); $bankingLinks = $bankingService->ledgerReferences((int)$user['id'], array_column($bankEntries, 'id')); }
+            catch (Throwable) { return self::text(503, 'Wallet service is temporarily unavailable. Please try again later.'); }
+        }
         $wallet = $data['wallet'];
         $entries = $data['entries'];
         $hasDemoCredit = $data['has_demo_credit'];

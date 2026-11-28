@@ -19,7 +19,7 @@ final class BrowsePolicy
     public static function allows(string $method,mixed $route,array $s): bool
     {
         if(!is_string($route)||($s['browse_fixture_writes_enabled']??null)!==false)return false;
-        return ($method==='GET'&&in_array($route,['/jobs','/jobs/show','/login'],true))
+        return ($method==='GET'&&in_array($route,['/','/jobs','/jobs/show','/login'],true))
             ||($method==='POST'&&($s['auth_requests_enabled']??false)===true&&in_array($route,['/login','/logout'],true));
     }
     public static function allowsLogin(mixed $email,string $run): bool

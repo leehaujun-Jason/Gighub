@@ -18,8 +18,8 @@ final class SubmissionValidator
         $errors = [];
 
         // 1. Notes Validation
-        $rawNotes = (string)($input['notes'] ?? '');
-        $notes = trim($rawNotes);
+        $rawNotes = $input['notes'] ?? '';
+        $notes = is_string($rawNotes) && mb_check_encoding($rawNotes, 'UTF-8') ? trim($rawNotes) : '';
 
         if ($notes === '') {
             $errors['notes'] = 'Submission notes are required.';

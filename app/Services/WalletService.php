@@ -23,10 +23,6 @@ class WalletService
             throw new WalletException(['form' => 'Your account cannot access this wallet.'], 403);
         }
 
-        if ($role === 'freelancer') {
-            $this->wallets->ensureWallet($userId);
-        }
-
         $wallet = $this->wallets->getWallet($userId);
         if ($wallet === false) {
             $wallet = ['user_id' => $userId, 'balance' => '0.00', 'updated_at' => null];

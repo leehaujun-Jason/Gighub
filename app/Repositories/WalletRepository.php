@@ -88,6 +88,32 @@ class WalletRepository
         return $q->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    public function hasBankingHistorySchema(): bool
+    {
+        // Metadata-only capability check: safe before Migration 017 and independent of creation flags.
+        return (int)$this->pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND ((TABLE_NAME='banking_transactions' AND COLUMN_NAME='public_reference') OR (TABLE_NAME='wallet_entries' AND COLUMN_NAME='bank_transaction_id'))")->fetchColumn() === 2;
+    }
+
+    public function getCategorizedEntries(int $userId, int $page, string $category): array
+    {
+        if (!in_array($category, ['banking','escrow'], true)) throw new \InvalidArgumentException('Invalid history category.');
+        $filter = $category === 'banking' ? "e.entry_type IN ('bank_top_up','bank_withdrawal')" : "e.entry_type NOT IN ('bank_top_up','bank_withdrawal')";
+        $sql = 'SELECT e.id, e.wallet_user_id, e.escrow_id, e.entry_type, e.amount_delta, e.source, e.actor_id, e.operation_key, e.created_at, '
+            . 'j.id AS job_id, j.title AS job_title, j.client_id AS job_client_id, b.freelancer_id AS job_freelancer_id '
+            . 'FROM wallet_entries e '
+            . 'LEFT JOIN escrows esc ON esc.id = e.escrow_id '
+            . 'LEFT JOIN jobs j ON j.id = esc.job_id '
+            . 'LEFT JOIN bids b ON b.id = j.awarded_bid_id '
+            . 'WHERE e.wallet_user_id = ? AND '.$filter.' '
+            . 'ORDER BY e.created_at DESC, e.id DESC '
+            . 'LIMIT 21 OFFSET ?';
+        $q = $this->pdo->prepare($sql);
+        $q->bindValue(1, $userId, PDO::PARAM_INT);
+        $q->bindValue(2, ($page - 1) * 20, PDO::PARAM_INT);
+        $q->execute();
+        return $q->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     public function isClientJobOwner(int $clientId, int $jobId): bool
     {
         $q = $this->pdo->prepare('SELECT id FROM jobs WHERE id = ? AND client_id = ?');

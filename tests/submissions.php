@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
+if (PHP_SAPI !== 'cli' && !defined('GIGHUB_SUBMISSION_MOCKS_ONLY')) { http_response_code(404); exit; }
 
 set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
     if (!(error_reporting() & $severity)) {
@@ -392,6 +392,7 @@ class MockSubmissionRepository extends SubmissionRepository {
 }
 
 // Initialize Mocks
+if (defined('GIGHUB_SUBMISSION_MOCKS_ONLY')) return;
 $pdo = new MockSubmissionPDO();
 $repo = new MockSubmissionRepository($pdo);
 $pdo->repo = $repo;

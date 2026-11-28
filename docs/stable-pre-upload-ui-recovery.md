@@ -1,0 +1,13 @@
+# Recover the pre-upload UI checkpoint
+
+The local annotated tag is `stable-pre-upload-ui-20261128`. The intended starting point for `feature/unified-file-upload-ui` is the peeled tag commit. Store the paired backup manifest outside the web root alongside the private configuration and data copies. Verify the manifest before treating the source and data as a completed recovery checkpoint.
+
+1. Preserve later work before switching. Review `git status --short --untracked-files=all` and `git diff --cached`. Save reviewed source changes on a rescue branch or copy working and ignored files to a private recovery directory. Exclude credentials from any rescue commit. Keep the existing checkout intact if you only need to inspect the baseline.
+2. Verify the tag with `git rev-parse stable-pre-upload-ui-20261128^{commit}` (quote the revision in PowerShell). Once pending work is preserved and the working tree is safe to switch, run `git switch -c recovery/pre-upload-ui stable-pre-upload-ui-20261128`. Check that HEAD matches the peeled tag.
+3. Check current database schema, runtime permissions, private storage paths and the three feature settings against the manifest. Try the source rollback against compatible current data first. Restore individual local configuration files only if compatibility requires it. Preserve their current copies, verify hashes and permissions, and arrange an approved Apache restart if its effective PHP or server settings change.
+4. Consider a database or file restore only when verification identifies missing or damaged data, or an incompatible schema. Preserve fresh copies of the current database and files. Recover the matching checkpoint artifacts into an isolated destination first and validate metadata, bytes, file checksums, application permissions and reconciliation. Plan how to retain records created after the checkpoint before authorizing any development restore.
+5. Verify health, sign-in access, the wallet and Banking, Progressive Payments, the submission attachment controls and authorized downloads. Run read-only wallet, Banking, escrow and disbursement reconciliation. Normal verification does not require a financial transaction or a submission write.
+
+### Files preserved privately
+
+The Phase A demo seeder and its idempotency test contain account identifiers. Old host-specific privileged preflights and Phase 2.3B deployment reports may expose operational evidence. They remain available in the private recovery materials. Ignored local configuration and credentials, uploads, SQL backups, Composer dependencies, test caches and transient files are excluded from Git. Reinstall dependencies from committed Composer metadata when needed. Keep prior backups and evidence in their existing protected locations.

@@ -7,13 +7,15 @@ use GigHub\Core\AuthGuard;
 use GigHub\Core\Csrf;
 use GigHub\Core\Notification;
 use GigHub\Services\SubmissionException;
+use GigHub\Services\SubmissionAttachmentStorage;
 use Throwable;
 
 class SubmissionController
 {
     public function __construct(
         private readonly AuthGuard $guard,
-        private readonly mixed $serviceFactory
+        private readonly mixed $serviceFactory,
+        private readonly bool $attachmentsEnabled = false
     ) {}
 
     public function createForm(array $query): array
@@ -49,6 +51,7 @@ class SubmissionController
         $navigationUser = $user;
         $logoutToken = Csrf::token('logout');
         $token = Csrf::token('work_submission');
+        $attachmentsEnabled = $this->attachmentsEnabled;
         $escape = static fn(mixed $v): string => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
         ob_start();
@@ -58,16 +61,20 @@ class SubmissionController
         return ['status' => 200, 'type' => 'text/html; charset=UTF-8', 'body' => $body];
     }
 
-    public function submit(array $input): array
+    public function submit(array $input, array $files = [], int $contentLength = 0): array
     {
         $access = $this->guard->check('freelancer');
         if (!isset($access['user'])) {
             return $access;
         }
 
+        if ($this->attachmentsEnabled && SubmissionAttachmentStorage::requestTooLarge($contentLength)) {
+            return self::text(413, 'This upload is too large. Use Back to return to the form and reduce the attachment size.');
+        }
         if (!Csrf::valid($input['csrf_token'] ?? null, 'work_submission')) {
             return self::text(403, 'Your form expired. Reload the page and try again.');
         }
+        if (array_diff_key($files, ['attachments' => true])) return self::text(400, 'Unexpected upload fields.');
 
         $jobId = self::id($input['job_id'] ?? null);
         $milestoneId = self::id($input['milestone_id'] ?? null);
@@ -80,7 +87,8 @@ class SubmissionController
                 (int)$access['user']['id'],
                 $jobId,
                 $milestoneId,
-                $input
+                $input,
+                $files['attachments'] ?? []
             );
             Csrf::rotate('work_submission');
             Notification::success('Work deliverable submitted successfully. Awaiting client review.');
@@ -213,6 +221,7 @@ class SubmissionController
         $navigationUser = $user;
         $logoutToken = Csrf::token('logout');
         $token = Csrf::token('final_submission');
+        $attachmentsEnabled = $this->attachmentsEnabled;
         $escape = static fn(mixed $v): string => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
         ob_start();
@@ -222,16 +231,20 @@ class SubmissionController
         return ['status' => 200, 'type' => 'text/html; charset=UTF-8', 'body' => $body];
     }
 
-    public function submitFinal(array $input): array
+    public function submitFinal(array $input, array $files = [], int $contentLength = 0): array
     {
         $access = $this->guard->check('freelancer');
         if (!isset($access['user'])) {
             return $access;
         }
 
+        if ($this->attachmentsEnabled && SubmissionAttachmentStorage::requestTooLarge($contentLength)) {
+            return self::text(413, 'This upload is too large. Use Back to return to the form and reduce the attachment size.');
+        }
         if (!Csrf::valid($input['csrf_token'] ?? null, 'final_submission')) {
             return self::text(403, 'Your form expired. Reload the page and try again.');
         }
+        if (array_diff_key($files, ['attachments' => true])) return self::text(400, 'Unexpected upload fields.');
 
         $jobId = self::id($input['job_id'] ?? null);
         if ($jobId === null) {
@@ -242,7 +255,8 @@ class SubmissionController
             ($this->serviceFactory)()->submitFinalWork(
                 (int)$access['user']['id'],
                 $jobId,
-                $input
+                $input,
+                $files['attachments'] ?? []
             );
             Csrf::rotate('final_submission');
             Notification::success('Final work deliverable submitted successfully. Awaiting client review.');
@@ -338,6 +352,23 @@ class SubmissionController
                 Notification::error($e->getMessage());
             }
             return ['status' => 303, 'type' => 'text/plain; charset=UTF-8', 'body' => '', 'location' => '?route=/client/jobs/milestones&job_id=' . $jobId];
+        } catch (Throwable) {
+            return self::unavailable();
+        }
+    }
+
+    public function downloadAttachment(array $query): array
+    {
+        $access = $this->guard->check();
+        if (!isset($access['user'])) return $access;
+        $missing = self::text(404, 'Attachment not found.');
+        $job = self::id($query['job_id'] ?? null);
+        $attempt = self::id($query['submission_id'] ?? null);
+        $id = self::id($query['id'] ?? null);
+        if (!$this->attachmentsEnabled || $job === null || $attempt === null || $id === null) return $missing;
+        try {
+            $user = $access['user'];
+            return ($this->serviceFactory)()->downloadAttachment((int)$user['id'], $user['role'], $job, $attempt, $id) ?: $missing;
         } catch (Throwable) {
             return self::unavailable();
         }

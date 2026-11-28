@@ -57,6 +57,15 @@ class BrowseLifecycle:
         if self.directory.resolve(strict=True) != expected.resolve(strict=True): raise ValueError('Unexpected runtime directory')
         for name in ('browse-startup.json', 'browse-terminal.json', 'browse-cleanup-claimed.json', 'server-ready.json', 'server-stopped.json'):
             if (self.directory / name).exists(): raise ValueError('Runtime has prior lifecycle evidence')
+        lock = self.directory / 'prestart.lock'
+        lock.mkdir(exist_ok=False)
+        try:
+            if (self.directory / 'prestart-recovery-claimed.json').exists(): raise ValueError('Recovery already claimed')
+            self._begin_locked()
+        finally:
+            lock.rmdir()
+
+    def _begin_locked(self):
         self.key = (self.directory / 'stop.key').read_text().strip()
         data = startup_payload(self.run, os.getpid(), pathlib.Path(__file__).with_name('server.py').resolve(),
                                (self.directory / 'job-fixtures.json').read_bytes(), secrets.token_hex(16), time.time_ns() // 1000000)

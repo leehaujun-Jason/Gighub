@@ -1,0 +1,40 @@
+.gh-submission-attachments [hidden] { display: none; }
+.gh-submission-attachments { margin-block: .75rem; }
+.gh-submission-attachments > label { display: block; margin-bottom: .5rem; }
+.gh-attachment-drop {
+    width: 100%;
+    display: grid;
+    justify-items: center;
+    gap: .4rem;
+    padding: 1.15rem 1rem;
+    border: 1px dashed var(--gh-muted, #64748b);
+    border-radius: .65rem;
+    background: var(--gh-surface, #fff);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.gh-attachment-drop:hover, .gh-attachment-drop.is-dragging { background: var(--gh-bg, #f1f5f9); }
+.gh-attachment-drop:focus-visible, .gh-attachment-remove:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.gh-attachment-drop span, .gh-attachment-limits, .gh-attachment-totals, .gh-attachment-list small {
+    color: var(--gh-muted, #475569);
+    font-size: .875rem;
+}
+.gh-attachment-limits { text-align: center; margin: .5rem; }
+[data-enhanced] .gh-attachment-limits { display: none; }
+.gh-attachment-list { padding: 0; margin: .5rem 0; list-style: none; }
+.gh-attachment-list li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .7rem;
+    padding: .65rem 0;
+    border-bottom: 1px solid var(--gh-border, #e2e8f0);
+}
+.gh-attachment-list strong { display: block; overflow-wrap: anywhere; }
+.gh-attachment-icon { padding: .25rem; border: 1px solid currentColor; border-radius: .25rem; font-size: .65rem; }
+.gh-attachment-remove { min-width: 2.75rem; min-height: 2.75rem; background: transparent; border: 0; color: inherit; font-size: 1.25rem; cursor: pointer; }
+.gh-attachment-totals { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .3rem .75rem; margin-top: .85rem; }
+.gh-attachment-meter { display: block; width: 100%; height: .65rem; margin-top: .4rem; accent-color: var(--gh-primary, #165640); }
+.gh-submission-form[data-file-submission] .gh-submission-actions { display: grid; }
+.gh-submission-form[data-file-submission] .gh-submission-actions button[type=submit] { width: 100%; }

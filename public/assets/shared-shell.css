@@ -24,6 +24,7 @@ html { scrollbar-gutter: stable; }
 .gh-bell-badge.gh-badge-active { display: inline-block; }
 .gh-messages-btn { position: relative; }
 .gh-messages-icon { display: block; color: currentColor; }
+.gh-header details { margin: 0; }
 .gh-account-menu { position: relative; }
 .gh-account-menu > summary { cursor: pointer; list-style: none; border-radius: 50%; outline: none; display: inline-flex; align-items: center; justify-content: center; }
 .gh-account-menu > summary::-webkit-details-marker { display: none; }

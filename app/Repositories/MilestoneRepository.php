@@ -5,7 +5,7 @@ use PDO;
 
 class MilestoneRepository
 {
-    public function __construct(protected readonly PDO $pdo) {}
+    public function __construct(protected readonly PDO $pdo, private readonly bool $attachmentsEnabled = false) {}
 
     public function job(int $jobId, bool $lock = false): array|false
     {
@@ -94,7 +94,7 @@ class MilestoneRepository
         }
         $q = $this->pdo->prepare('SELECT id, job_id, milestone_id, submitted_by, submission_type, notes, deliverable_url, status, submitted_at, reviewed_by, reviewed_at, feedback, created_at FROM work_submissions WHERE job_id = ? ORDER BY id DESC');
         $q->execute([$jobId]);
-        return (new SubmissionRepository($this->pdo))->withLinks($q->fetchAll(PDO::FETCH_ASSOC), $jobId);
+        return (new SubmissionRepository($this->pdo, $this->attachmentsEnabled))->withLinks($q->fetchAll(PDO::FETCH_ASSOC), $jobId);
     }
 
     public function find(int $id, int $jobId, bool $lock = false): array|false

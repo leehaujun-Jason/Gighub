@@ -11,7 +11,8 @@ class SubmissionService
     public function __construct(
         protected readonly PDO $pdo,
         protected readonly SubmissionRepository $submissions,
-        protected readonly ?\GigHub\Repositories\NotificationRepository $notifications = null
+        protected readonly ?\GigHub\Repositories\NotificationRepository $notifications = null,
+        private readonly ?SubmissionAttachmentStorage $attachmentStorage = null
     ) {}
 
     private function requireEarlierMilestonesApproved(int $jobId, int $position, bool $lock = false): void
@@ -70,10 +71,13 @@ class SubmissionService
         ];
     }
 
-    public function submitMilestoneWork(int $freelancerId, int $jobId, int $milestoneId, array $input): array
+    public function submitMilestoneWork(int $freelancerId, int $jobId, int $milestoneId, array $input, array $uploads = []): array
     {
         // 1. Validate Form Input
         $validated = SubmissionValidator::validate($input);
+        $files = $this->validateAttachments($uploads);
+        $stored = [];
+        $committing = false;
 
         // 2. Transaction with Savepoint & Uniform Lock Ordering
         $ownTx = !$this->pdo->inTransaction();
@@ -137,6 +141,7 @@ class SubmissionService
             );
 
             $this->submissions->addLinks($submissionId, $validated['links']);
+            $this->storeAttachments($submissionId, $freelancerId, $files, $stored);
 
             // Step 5: Update Milestone Status to 'submitted'
             $this->submissions->updateMilestoneStatus($jobId, $milestoneId, 'submitted');
@@ -147,7 +152,8 @@ class SubmissionService
             }
 
             if ($ownTx) {
-                $this->pdo->commit();
+                $committing = true;
+                if (!$this->pdo->commit()) throw new \RuntimeException('Submission commit could not be confirmed.');
             } else {
                 $this->pdo->exec('RELEASE SAVEPOINT sp_work_submission');
             }
@@ -158,13 +164,7 @@ class SubmissionService
                 'milestone_id' => $milestoneId,
             ];
         } catch (Throwable $e) {
-            if ($ownTx) {
-                if ($this->pdo->inTransaction()) {
-                    $this->pdo->rollBack();
-                }
-            } else {
-                $this->pdo->exec('ROLLBACK TO SAVEPOINT sp_work_submission');
-            }
+            $this->rollbackSubmission($ownTx, 'sp_work_submission', $stored, $committing);
             throw $e;
         }
     }
@@ -443,10 +443,13 @@ class SubmissionService
         ];
     }
 
-    public function submitFinalWork(int $freelancerId, int $jobId, array $input): array
+    public function submitFinalWork(int $freelancerId, int $jobId, array $input, array $uploads = []): array
     {
         // 1. Validate Form Input
         $validated = SubmissionValidator::validate($input);
+        $files = $this->validateAttachments($uploads);
+        $stored = [];
+        $committing = false;
 
         // 2. Transaction with Savepoint & Uniform Lock Ordering
         $ownTx = !$this->pdo->inTransaction();
@@ -503,6 +506,7 @@ class SubmissionService
             );
 
             $this->submissions->addLinks($submissionId, $validated['links']);
+            $this->storeAttachments($submissionId, $freelancerId, $files, $stored);
 
             // Step 6: Guarded Job Transition from 'in_progress' to 'under_review'
             $jobUpdated = $this->submissions->updateJobStatus($jobId, 'under_review', 'in_progress');
@@ -516,7 +520,8 @@ class SubmissionService
             }
 
             if ($ownTx) {
-                $this->pdo->commit();
+                $committing = true;
+                if (!$this->pdo->commit()) throw new \RuntimeException('Submission commit could not be confirmed.');
             } else {
                 $this->pdo->exec('RELEASE SAVEPOINT sp_final_work_submission');
             }
@@ -526,15 +531,70 @@ class SubmissionService
                 'job_id' => $jobId,
             ];
         } catch (Throwable $e) {
-            if ($ownTx) {
-                if ($this->pdo->inTransaction()) {
-                    $this->pdo->rollBack();
-                }
-            } else {
-                $this->pdo->exec('ROLLBACK TO SAVEPOINT sp_final_work_submission');
-            }
+            $this->rollbackSubmission($ownTx, 'sp_final_work_submission', $stored, $committing);
             throw $e;
         }
+    }
+
+    public function downloadAttachment(int $userId, string $role, int $jobId, int $submissionId, int $id): array|false
+    {
+        if ($this->attachmentStorage === null) return false;
+        $job = $this->submissions->job($jobId);
+        if ($job === false) return false;
+        $allowed = match ($role) {
+            'client' => (int)$job['client_id'] === $userId && $this->submissions->eligibleClient($userId),
+            'freelancer' => $this->submissions->eligibleFreelancer($userId)
+                && $this->submissions->isAwardedFreelancer($jobId, $userId),
+            default => false,
+        };
+        if (!$allowed) return false;
+        $file = $this->submissions->attachment($jobId, $submissionId, $id);
+        if ($file === false || ($handle = $this->attachmentStorage->open($file)) === false) return false;
+        return ['status' => 200, 'type' => 'application/octet-stream', 'body' => '',
+            'download_stream' => $handle, 'download_size' => (int)$file['size_bytes'],
+            'content_disposition' => "attachment; filename*=UTF-8''" . rawurlencode($file['original_name'])];
+    }
+
+    private function validateAttachments(array $uploads): array
+    {
+        if ($uploads === []) return [];
+        if ($this->attachmentStorage === null) {
+            throw new SubmissionException(['attachments' => 'Attachments are currently unavailable.'], 422);
+        }
+        $files = $this->attachmentStorage->validate($uploads);
+        if ($files !== [] && $this->pdo->inTransaction()) {
+            throw new SubmissionException(['form' => 'File submissions require an independent transaction.'], 409);
+        }
+        return $files;
+    }
+
+    private function storeAttachments(int $submissionId, int $owner, array $files, array &$stored): void
+    {
+        foreach ($files as $file) {
+            $saved = $this->attachmentStorage->store($file);
+            $stored[] = $saved['key'];
+            $this->submissions->addAttachment($submissionId, $owner, $saved);
+        }
+    }
+
+    private function rollbackSubmission(bool $ownTx, string $savepoint, array $keys, bool $committing): void
+    {
+        try {
+            if ($ownTx && $this->pdo->inTransaction() && !$this->pdo->rollBack()) {
+                throw new \RuntimeException('Submission rollback could not be verified.');
+            }
+            if (!$ownTx) $this->pdo->exec('ROLLBACK TO SAVEPOINT ' . $savepoint);
+        } catch (Throwable $error) {
+            if ($keys !== []) error_log('[GigHub] Uncertain submission rollback for attachment keys: ' . implode(',', $keys));
+            throw $error;
+        }
+        if ($keys === []) return;
+        if ($committing) {
+            // An unacknowledged commit may have succeeded. Reconcile these keys against metadata before cleanup.
+            error_log('[GigHub] Uncertain submission attachment commit for keys: ' . implode(',', $keys));
+            return;
+        }
+        $this->attachmentStorage->discard($keys);
     }
 
     public function approveFinalWork(int $clientId, int $jobId, int $submissionId, array $input): array

@@ -127,7 +127,22 @@ $walletFactory=static function() use ($config): \GigHub\Services\WalletService {
     $pdo=(new Database($config['database']))->connection();
     return new \GigHub\Services\WalletService($pdo,new \GigHub\Repositories\WalletRepository($pdo));
 };
-$wallets=new \GigHub\Controllers\WalletController(new AuthGuard($authenticationFactory,$authSession),$walletFactory);
+foreach (['Services/BankingPasswordThrottle','Services/BankingException','Services/DemoBankCatalogue','Services/BankingValidator','Services/SimulatedBankProvider','Repositories/BankingTransactionRepository','Services/WalletBankingService','Services/BankingReceiptRenderer','Controllers/BankingController'] as $class) {
+    require_once $root.'/app/'.$class.'.php';
+}
+$bankingSettings = $config['simulated_banking'] ?? [];
+$bankingFactory=static function() use ($config,$root,$bankingSettings): \GigHub\Services\WalletBankingService {
+    $pdo=(new Database($config['database']))->connection();
+    return new \GigHub\Services\WalletBankingService($pdo,new \GigHub\Repositories\BankingTransactionRepository($pdo),new \GigHub\Repositories\WalletRepository($pdo),new \GigHub\Services\BankingValidator(new \GigHub\Services\DemoBankCatalogue(require $root.'/config/demo-banks.php')),new \GigHub\Services\SimulatedBankProvider(),$bankingSettings);
+};
+$banking=new \GigHub\Controllers\BankingController(new AuthGuard($authenticationFactory,$authSession),$bankingFactory,$bankingSettings);
+foreach (['new','review','show','history','receipt','print'] as $action) {
+    $router->get('/wallet/banking/'.$action,static fn()=>$banking->handle($action,$_GET));
+}
+foreach (['start','confirm','cancel'] as $action) {
+    $router->post('/wallet/banking/'.$action,static fn()=>$banking->handle($action,$_POST));
+}
+$wallets=new \GigHub\Controllers\WalletController(new AuthGuard($authenticationFactory,$authSession),$walletFactory,$bankingSettings,$bankingFactory,static fn()=>new \GigHub\Repositories\WalletRepository((new Database($config['database']))->connection()));
 $router->get('/client/wallet',static fn()=>$wallets->show($_GET));
 $router->get('/freelancer/wallet',static fn()=>$wallets->showFreelancer($_GET));
 $router->post('/client/wallet/claim-demo-credit',static fn()=>$wallets->claimDemoCredit($_POST));
@@ -148,9 +163,11 @@ $router->post('/jobs/dispute/respond',static fn()=>$disputes->submitDisputeRespo
 foreach (['Repositories/MilestoneRepository','Services/MilestoneValidator','Services/MilestoneException','Services/MilestoneService','Controllers/MilestoneController'] as $class) {
     require_once $root.'/app/'.$class.'.php';
 }
-$milestoneFactory=static function() use ($config): \GigHub\Services\MilestoneService {
+$submissionAttachmentDirectory = $config['submission_attachment_directory'] ?? '';
+$submissionAttachmentsEnabled = is_string($submissionAttachmentDirectory) && $submissionAttachmentDirectory !== '';
+$milestoneFactory=static function() use ($config, $submissionAttachmentsEnabled): \GigHub\Services\MilestoneService {
     $pdo=(new Database($config['database']))->connection();
-    return new \GigHub\Services\MilestoneService($pdo,new \GigHub\Repositories\MilestoneRepository($pdo));
+    return new \GigHub\Services\MilestoneService($pdo,new \GigHub\Repositories\MilestoneRepository($pdo, $submissionAttachmentsEnabled));
 };
 $milestones=new \GigHub\Controllers\MilestoneController(new AuthGuard($authenticationFactory,$authSession),$milestoneFactory,$disputeFactory);
 $router->get('/client/jobs/milestones',static fn()=>$milestones->index($_GET));
@@ -170,20 +187,24 @@ $escrows=new \GigHub\Controllers\EscrowController(new AuthGuard($authenticationF
 $router->get('/client/jobs/fund',static fn()=>$escrows->preview($_GET));
 $router->post('/client/jobs/fund/confirm',static fn()=>$escrows->confirm($_POST));
 $router->post('/client/jobs/escrow/release',static fn()=>$escrows->release($_POST));
-foreach (['Repositories/SubmissionRepository','Services/SubmissionException','Services/SubmissionValidator','Services/ReviewValidator','Services/SubmissionService','Controllers/SubmissionController'] as $class) {
+foreach (['Repositories/SubmissionRepository','Services/SubmissionException','Services/SubmissionValidator','Services/ReviewValidator','Services/SubmissionAttachmentStorage','Services/SubmissionService','Controllers/SubmissionController'] as $class) {
     require_once $root.'/app/'.$class.'.php';
 }
-$submissionFactory=static function() use ($config): \GigHub\Services\SubmissionService {
+$submissionFactory=static function() use ($config, $submissionAttachmentsEnabled, $submissionAttachmentDirectory): \GigHub\Services\SubmissionService {
     $pdo=(new Database($config['database']))->connection();
-    return new \GigHub\Services\SubmissionService($pdo,new \GigHub\Repositories\SubmissionRepository($pdo),new \GigHub\Repositories\NotificationRepository($pdo));
+    return new \GigHub\Services\SubmissionService($pdo,
+        new \GigHub\Repositories\SubmissionRepository($pdo, $submissionAttachmentsEnabled),
+        new \GigHub\Repositories\NotificationRepository($pdo),
+        $submissionAttachmentsEnabled ? new \GigHub\Services\SubmissionAttachmentStorage($submissionAttachmentDirectory) : null);
 };
-$submissions=new \GigHub\Controllers\SubmissionController(new AuthGuard($authenticationFactory,$authSession),$submissionFactory);
+$submissions=new \GigHub\Controllers\SubmissionController(new AuthGuard($authenticationFactory,$authSession),$submissionFactory,$submissionAttachmentsEnabled);
+$router->get('/submissions/attachment',static fn()=>$submissions->downloadAttachment($_GET));
 $router->get('/freelancer/milestones/submit',static fn()=>$submissions->createForm($_GET));
-$router->post('/freelancer/milestones/submit',static fn()=>$submissions->submit($_POST));
+$router->post('/freelancer/milestones/submit',static fn()=>$submissions->submit($_POST,$_FILES,(int)($_SERVER['CONTENT_LENGTH'] ?? 0)));
 $router->post('/client/milestones/approve',static fn()=>$submissions->approve($_POST));
 $router->post('/client/milestones/request-revision',static fn()=>$submissions->requestRevision($_POST));
 $router->get('/freelancer/jobs/final-submit',static fn()=>$submissions->finalSubmitForm($_GET));
-$router->post('/freelancer/jobs/final-submit',static fn()=>$submissions->submitFinal($_POST));
+$router->post('/freelancer/jobs/final-submit',static fn()=>$submissions->submitFinal($_POST,$_FILES,(int)($_SERVER['CONTENT_LENGTH'] ?? 0)));
 $router->post('/client/jobs/final-review/approve',static fn()=>$submissions->approveFinal($_POST));
 $router->post('/client/jobs/final-review/request-revision',static fn()=>$submissions->requestFinalRevision($_POST));
 foreach (['Repositories/ReviewRepository','Services/ReviewSubmissionValidator','Services/ReviewException','Services/ReviewService','Controllers/ReviewController'] as $class) {

@@ -1,5 +1,36 @@
 # Isolated Authentication HTTP acceptance harness
 
+## Pre-startup browsing recovery
+
+Seed, startup and recovery now share `prestart.lock`. Seed writes an exclusive,
+fsynced/read-back frozen `prestart-manifest.json` and signed row-count/content-hash
+snapshot before commit. Recovery requires exact IDs and a matching complete snapshot
+of all 20 tables before deleting anything. Missing/changed rows or relationships fail
+closed. `browse-key-check.ps1` checks canonical ancestors for reparse points and run/key
+ACLs for permissions beyond the current account, SYSTEM and Administrators. Missing or
+unverifiable permissions refuse seed/recovery. The key is never printed.
+
+Windows limitation: file fsync/read-back does not prove directory-entry persistence or
+storage-device behavior during power loss. A missing/partial frozen file after a crash
+requires manual investigation; recovery is not guaranteed after a system crash. HMAC
+does not protect against an actor controlling both key and evidence. ACL checks are
+point-in-time and do not defeat a privileged local actor replacing files afterward.
+
+`php tests/http-acceptance/browse-control.php recover-prestart <run>` is a separate,
+explicit recovery action. It requires signed `prestart-seed.json` written and flushed
+before fixture commit, the unchanged exact-ID manifest, disabled mutation/auth flags,
+guarded test identity and independent process/listener absence. Existing runs without
+this evidence are ineligible. It reuses BrowseFixtures inventory and FK-safe cleanup,
+then compares all 20 counts with the signed empty baseline and records a signed result.
+
+Recovery and server startup share `prestart.lock`; startup rejects a recovery claim.
+Any startup/terminal/readiness/normal-cleanup evidence rejects this recovery path.
+A stale lock, existing recovery claim, missing result or corrupt evidence requires
+manual investigation; never remove evidence or retry automatically. An interruption
+before commit can leave manifest IDs for rolled-back rows: inventory validation then
+refuses deletion. This is intentionally fail-closed. Process observation and actual
+database cleanup still require separately authorized live verification.
+
 Module 11B browsing: see `docs/job-browsing-phase2-tests.md`. The separate
 `job_browsing_enabled=true` mode uses browse-control.php and a narrow browsing/login/logout
 allowlist; it cannot enable Job Posting mutations. Completed local acceptance passed 69 SQL checks,
@@ -14,6 +45,11 @@ preflight. Existing Authentication and 11A modes retain their own lifecycle.
 This is test-only infrastructure. It never loads bootstrap/app.php, config/local.php,
 production database credentials or Composer/SMTP. Production files and the CLI guard
 are unchanged. Do not serve this directory with Apache.
+
+Browsing mode also routes GET `/` to the production Homepage controller and injects
+the same optional identity service into Homepage and public Jobs using the guarded test
+PDO. The default browsing request is `/`; unrelated mutations remain blocked. This
+wiring is prepared only: fresh live preflight and fixture authorization remain required.
 
 ## Architecture
 

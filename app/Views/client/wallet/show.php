@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>My Wallet · GigHub</title>
     <?php require dirname(__DIR__, 2) . '/partials/page-shell.php'; ?>
-    <link rel="stylesheet" href="assets/wallet.css?v=1">
+    <link rel="stylesheet" href="assets/wallet.css?v=2">
 </head>
 <body class="gh-shell">
 <?php require dirname(__DIR__, 2) . '/partials/header.php'; ?>
@@ -48,9 +48,18 @@
         <h2>Available Balance</h2>
         <div class="gh-wallet-balance-wrap">
             <span class="gh-wallet-balance-label">Current Balance:</span>
-            <span class="gh-wallet-balance">RM<?= $escape(number_format((float)$wallet['balance'], 2)) ?></span>
+            <span class="gh-wallet-balance">RM<?= $escape(\GigHub\Services\BankingValidator::format((string)$wallet['balance'])) ?></span>
         </div>
 
+        <?php if ($bankingEnabled ?? false): ?>
+            <div class="gh-wallet-actions">
+                <?php if (!($bankingSuspended ?? false)): ?>
+                    <?php if (!$isFreelancer): ?><a class="gh-button gh-button-primary" href="?route=/wallet/banking/new&amp;kind=top_up">Top Up</a><?php endif; ?>
+                    <a class="gh-button gh-button-secondary" href="?route=/wallet/banking/new&amp;kind=withdrawal">Withdraw</a>
+                <?php else: ?><p role="status">Simulated banking is temporarily suspended. Existing transactions can still be viewed or cancelled.</p><?php endif; ?>
+                <a class="gh-button gh-button-secondary" href="?route=/wallet/banking/history">Banking attempts</a>
+            </div>
+        <?php endif; ?>
         <?php if (!$isFreelancer): ?>
             <?php if (!$hasDemoCredit): ?>
                 <div class="gh-wallet-notice">
@@ -64,18 +73,24 @@
                 <p><span class="gh-wallet-badge">Demo Credit Claimed</span> One-time demo credit of RM10,000.00 has already been issued.</p>
             <?php endif; ?>
         <?php else: ?>
-            <p style="margin-top: 0.75rem; color: var(--gh-muted); font-size: 0.925rem;">
-                Payments earned from completed projects are deposited directly into this wallet when clients approve final deliverables and release escrow funds.
+            <p class="gh-wallet-payment-note">
+                Approved milestone payments, final payments and applicable refunds are deposited into your available wallet. Unreleased escrow is not available for withdrawal.
             </p>
         <?php endif; ?>
     </section>
 
-    <section class="gh-wallet-card" aria-label="Transaction ledger">
-        <h2>Transaction History</h2>
+    <?php foreach (['banking','escrow'] as $historyCategory):
+        $entries = $historyCategory === 'banking' ? $bankEntries : $escrowEntries;
+        $historyPage = $historyCategory === 'banking' ? $bankPage : $escrowPage;
+        $hasNext = $historyCategory === 'banking' ? $bankHasNext : $escrowHasNext;
+        $credits = array_filter($entries, static fn($entry)=>$entry['entry_type']==='demo_credit');
+    ?>
+    <section class="gh-wallet-card" aria-label="<?= $historyCategory === 'banking' ? 'Banking transactions' : 'Escrow transactions and wallet credits' ?>">
+        <h2><?= $historyCategory === 'banking' ? 'Banking Transactions' : 'Escrow Transactions' ?></h2>
         <p>Immutable append-only ledger entries for this account.</p>
 
-        <?php if ($entries === []): ?>
-            <p>No transaction history recorded yet.</p>
+        <?php if (count($entries) === count($credits)): ?>
+            <p><?= $historyCategory === 'banking' ? 'No completed banking movements on this page.' : 'No escrow movements on this page.' ?></p>
         <?php else: ?>
             <div class="gh-wallet-table-wrap">
                 <table class="gh-wallet-table">
@@ -89,9 +104,12 @@
                         </tr>
                     </thead>
                     <tbody>
-                    <?php foreach ($entries as $entry): ?>
+                    <?php foreach ($entries as $entry): if ($entry['entry_type'] === 'demo_credit') continue; ?>
                         <?php
-                            $delta = (float)$entry['amount_delta'];
+                            $delta = (string)$entry['amount_delta'];
+                            $negative = str_starts_with($delta, '-');
+                            $formattedDelta = \GigHub\Services\BankingValidator::format(ltrim($delta, '-'));
+                            $reference = $bankingLinks[(int)$entry['id']] ?? null;
                             $jobTitle = $entry['job_title'] ?? null;
                             $entryJobId = $entry['job_id'] ?? null;
                             $isAuthorizedJob = false;
@@ -109,12 +127,16 @@
                         ?>
                         <tr>
                             <td><?= $escape($entry['created_at']) ?></td>
-                            <td><?= $escape(ucwords(str_replace('_', ' ', $entry['entry_type']))) ?></td>
+                            <td><?= $escape(['demo_credit'=>'Historical demo credit','bank_top_up'=>'Bank top-up','bank_withdrawal'=>'Bank withdrawal','escrow_fund'=>'Escrow funding','milestone_release'=>'Milestone payment','escrow_release'=>'Final or dispute payment','escrow_refund'=>'Escrow refund'][$entry['entry_type']] ?? ucwords(str_replace('_', ' ', $entry['entry_type']))) ?></td>
                             <td><?= $escape(ucwords(str_replace('_', ' ', $entry['source']))) ?></td>
-                            <td class="<?= $delta >= 0 ? 'gh-delta-positive' : 'gh-delta-negative' ?>">
-                                <?= $delta >= 0 ? '+RM' . $escape(number_format($delta, 2)) : '-RM' . $escape(number_format(abs($delta), 2)) ?>
+                            <td class="<?= !$negative ? 'gh-delta-positive' : 'gh-delta-negative' ?>">
+                                <?= ($negative ? '-RM' : '+RM') . $escape($formattedDelta) ?>
                             </td>
                             <td class="gh-wallet-job-col">
+                                <?php if ($reference !== null): ?>
+                                    <a href="?route=/wallet/banking/show&amp;reference=<?= $escape($reference) ?>">View transaction</a>
+                                    <a href="?route=/wallet/banking/receipt&amp;reference=<?= $escape($reference) ?>">Download receipt</a>
+                                <?php endif; ?>
                                 <?php if ($isAuthorizedJob): ?>
                                     <a href="<?= $jobUrl ?>" class="gh-wallet-job-link"><?= $escape($jobTitle) ?></a>
                                 <?php elseif (!empty($jobTitle)): ?>
@@ -130,19 +152,25 @@
             </div>
         <?php endif; ?>
 
-        <?php if ($page > 1 || $hasNext): ?>
-            <?php $walletPageUrl = '?route=' . $walletRoute . ($returnJobId !== null ? '&amp;job_id=' . (int)$returnJobId : '') . '&amp;page='; ?>
+        <?php if ($historyCategory === 'escrow' && $credits !== []): ?>
+            <h3>Historical wallet credits</h3>
+            <p>Original demo credits, not simulated bank deposits.</p>
+            <?php foreach ($credits as $credit): ?><p><?= $escape($credit['created_at']) ?> · demo_credit · +RM<?= $escape(\GigHub\Services\BankingValidator::format((string)$credit['amount_delta'])) ?></p><?php endforeach; ?>
+        <?php endif; ?>
+        <?php if ($historyPage > 1 || $hasNext): ?>
+            <?php $walletPageUrl = '?route=' . $walletRoute . ($returnJobId !== null ? '&amp;job_id=' . (int)$returnJobId : '') . ($historyCategory === 'banking' ? '&amp;escrow_page='.$escrowPage.'&amp;bank_page=' : '&amp;bank_page='.$bankPage.'&amp;escrow_page='); ?>
             <nav class="gh-wallet-actions" aria-label="Wallet transaction pages">
-                <?php if ($page > 1): ?>
-                    <a class="gh-button gh-button-secondary" href="<?= $walletPageUrl . ($page - 1) ?>">Previous</a>
+                <?php if ($historyPage > 1): ?>
+                    <a class="gh-button gh-button-secondary" href="<?= $walletPageUrl . ($historyPage - 1) ?>">Previous</a>
                 <?php endif; ?>
-                <span>Page <?= $page ?></span>
+                <span>Page <?= $historyPage ?></span>
                 <?php if ($hasNext): ?>
-                    <a class="gh-button gh-button-secondary" href="<?= $walletPageUrl . ($page + 1) ?>">Next</a>
+                    <a class="gh-button gh-button-secondary" href="<?= $walletPageUrl . ($historyPage + 1) ?>">Next</a>
                 <?php endif; ?>
             </nav>
         <?php endif; ?>
     </section>
+    <?php endforeach; ?>
 </main>
 <?php require dirname(__DIR__, 2) . '/partials/footer.php'; ?>
 </body>

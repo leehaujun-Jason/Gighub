@@ -13,7 +13,7 @@ $browseMode=($state['job_browsing_enabled']??false)===true;
 if($browseMode) {
     require __DIR__.'/browse-policy.php';
     GigHub\Tests\Http\BrowsePolicy::validateState($state,$run);
-    if(!GigHub\Tests\Http\BrowsePolicy::allows($_SERVER['REQUEST_METHOD']??'GET',$_GET['route']??'/login',$state)) {
+    if(!GigHub\Tests\Http\BrowsePolicy::allows($_SERVER['REQUEST_METHOD']??'GET',$_GET['route']??'/',$state)) {
         http_response_code(403);echo 'Only isolated browsing and approved authentication are enabled.';exit;
     }
     if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'&&($_GET['route']??'')==='/login'
@@ -49,10 +49,14 @@ $home=new GigHub\Controllers\AccountHomeController(new GigHub\Core\AuthGuard($au
 $registration=new GigHub\Controllers\RegistrationController(static fn()=>new GigHub\Services\RegistrationService($pdo,new GigHub\Repositories\UserRepository($pdo)),$verificationFactory);
 $verification=new GigHub\Controllers\EmailVerificationController($verificationFactory);$router=new GigHub\Core\Router();
 if($browseMode) {
-    foreach(['Repositories/JobRepository','Repositories/SkillRepository','Repositories/PublicJobRepository','Services/JobBrowseValidator','Controllers/PublicJobController'] as $class)require_once $root.'/app/'.$class.'.php';
+    foreach(['Core/PublicIdentity','Repositories/JobRepository','Repositories/SkillRepository','Repositories/PublicJobRepository','Services/JobBrowseValidator','Controllers/PublicJobController','Controllers/HomeController'] as $class)require_once $root.'/app/'.$class.'.php';
     require_once __DIR__.'/job-fixtures.php';require_once __DIR__.'/browse-fixtures.php';
     GigHub\Tests\Http\BrowseFixtures::assertInventory($pdo,$dir,$run);
-    $publicJobs=new GigHub\Controllers\PublicJobController(static fn()=>[new GigHub\Repositories\PublicJobRepository($pdo),new GigHub\Repositories\SkillRepository($pdo)],$dateClock);
+    $publicFactory=static fn()=>[new GigHub\Repositories\PublicJobRepository($pdo),new GigHub\Repositories\SkillRepository($pdo)];
+    $publicIdentity=new GigHub\Core\PublicIdentity($session,static fn(int $id): ?array=>$authFactory()->identity($id));
+    $publicJobs=new GigHub\Controllers\PublicJobController($publicFactory,$dateClock,$publicIdentity);
+    $publicHome=new GigHub\Controllers\HomeController($publicIdentity,$publicFactory);
+    $router->get('/',static fn()=>$publicHome->show($_GET));
     $router->get('/jobs',static fn()=>$publicJobs->index($_GET));
     $router->get('/jobs/show',static fn()=>$publicJobs->show($_GET));
 }
@@ -76,7 +80,7 @@ if($jobMode) {
     $router->post('/client/jobs/update',static fn()=>$jobs->update($_POST));
     $router->post('/client/jobs/publish',static fn()=>$jobs->publish($_POST));
 }
-$response=$router->dispatch($_SERVER['REQUEST_METHOD']??'GET',$_GET['route']??'/login');
+$response=$router->dispatch($_SERVER['REQUEST_METHOD']??'GET',$_GET['route']??($browseMode?'/':'/login'));
 http_response_code($response['status']);header('Content-Type: '.$response['type']);header('Cache-Control: no-store');header('Referrer-Policy: no-referrer');header('X-Content-Type-Options: nosniff');
 header("Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
 if(isset($response['location']))header('Location: '.$response['location']);if(isset($response['allow']))header('Allow: '.$response['allow']);if(isset($response['retry_after']))header('Retry-After: '.$response['retry_after']);
