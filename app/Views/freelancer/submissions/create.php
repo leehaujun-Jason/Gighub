@@ -8,10 +8,6 @@
     <link rel="stylesheet" href="assets/components.css?v=1">
     <link rel="stylesheet" href="assets/shared-shell.css?v=1">
     <link rel="stylesheet" href="assets/submissions.css?v=2">
-    <?php if ($attachmentsEnabled ?? false): ?>
-        <link rel="stylesheet" href="assets/submission-attachments.css?v=1">
-        <script src="assets/submission-attachments.js?v=1" defer></script>
-    <?php endif; ?>
 </head>
 <body class="gh-shell">
 <?php require dirname(__DIR__, 2) . '/partials/header.php'; ?>

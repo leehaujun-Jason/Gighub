@@ -1,10 +1,20 @@
-.gh-submission-attachments [hidden] { display: none; }
-.gh-submission-attachments { margin-block: .75rem; }
-.gh-submission-attachments > label { display: block; margin-bottom: .5rem; }
-.gh-attachment-drop {
+.gh-attachment-picker [hidden],
+.gh-attachment-picker button.gh-attachment-drop[hidden] { display: none; }
+.gh-attachment-picker { margin-block: .75rem; min-width: 0; }
+.gh-attachment-picker > label { display: block; margin-bottom: .5rem; }
+.gh-attachment-picker [data-attachment-error] {
+    color: var(--gh-error, #96261d);
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+}
+.gh-attachment-picker button.gh-attachment-drop {
+    box-sizing: border-box;
     width: 100%;
     display: grid;
     justify-items: center;
+    justify-content: stretch;
+    text-align: center;
+    margin: 0;
     gap: .4rem;
     padding: 1.15rem 1rem;
     border: 1px dashed var(--gh-muted, #64748b);
@@ -14,14 +24,15 @@
     font: inherit;
     cursor: pointer;
 }
-.gh-attachment-drop:hover, .gh-attachment-drop.is-dragging { background: var(--gh-bg, #f1f5f9); }
+.gh-attachment-picker button.gh-attachment-drop:hover,
+.gh-attachment-picker button.gh-attachment-drop.is-dragging { background: var(--gh-bg, #f1f5f9); }
 .gh-attachment-drop:focus-visible, .gh-attachment-remove:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .gh-attachment-drop span, .gh-attachment-limits, .gh-attachment-totals, .gh-attachment-list small {
     color: var(--gh-muted, #475569);
     font-size: .875rem;
 }
 .gh-attachment-limits { text-align: center; margin: .5rem; }
-[data-enhanced] .gh-attachment-limits { display: none; }
+.gh-attachment-picker[data-enhanced] .gh-attachment-limits { display: none; }
 .gh-attachment-list { padding: 0; margin: .5rem 0; list-style: none; }
 .gh-attachment-list li {
     display: grid;
@@ -32,8 +43,48 @@
     border-bottom: 1px solid var(--gh-border, #e2e8f0);
 }
 .gh-attachment-list strong { display: block; overflow-wrap: anywhere; }
+.gh-attachment-picker .gh-attachment-saved { position: relative; }
+.gh-attachment-picker input.gh-attachment-saved-toggle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    clip-path: inset(50%);
+}
+.gh-attachment-picker label.gh-attachment-saved-action {
+    display: grid;
+    place-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding-inline: .25rem;
+    margin: 0;
+    font-size: .875rem;
+    cursor: pointer;
+}
+.gh-attachment-saved-toggle:focus-visible + label { outline: 2px solid currentColor; outline-offset: 2px; }
+.gh-attachment-saved .gh-attachment-undo,
+.gh-attachment-saved:has(.gh-attachment-saved-toggle:checked) .gh-attachment-keep { display: none; }
+.gh-attachment-saved:has(.gh-attachment-saved-toggle:checked) .gh-attachment-undo { display: inline; }
+.gh-attachment-saved:has(.gh-attachment-saved-toggle:checked) strong { text-decoration: line-through; }
+.gh-attachment-thumbnail { display: block; width: 4.5rem; height: 3.5rem; object-fit: contain; margin-bottom: .25rem; }
 .gh-attachment-icon { padding: .25rem; border: 1px solid currentColor; border-radius: .25rem; font-size: .65rem; }
-.gh-attachment-remove { min-width: 2.75rem; min-height: 2.75rem; background: transparent; border: 0; color: inherit; font-size: 1.25rem; cursor: pointer; }
+.gh-attachment-picker button.gh-attachment-remove {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    min-height: 2.75rem;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    font-size: 1.25rem;
+    cursor: pointer;
+}
+.gh-attachment-picker button.gh-attachment-remove:hover { background: transparent; }
 .gh-attachment-totals { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .3rem .75rem; margin-top: .85rem; }
 .gh-attachment-meter { display: block; width: 100%; height: .65rem; margin-top: .4rem; accent-color: var(--gh-primary, #165640); }
 .gh-submission-form[data-file-submission] .gh-submission-actions { display: grid; }

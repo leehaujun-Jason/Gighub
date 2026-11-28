@@ -103,6 +103,12 @@ final class ClientJobController
             }catch(JobPostingException $e) {
                 if($e->status!==422)throw $e;
                 $old=JobPostingValidator::oldValues($input);
+                if($id!==null && is_array($input['remove_documents']??null)) {
+                    $old['remove_documents']=array_values(array_filter(
+                        array_slice($input['remove_documents'],0,5),
+                        static fn($value):bool=>is_string($value)&&ctype_digit($value)
+                    ));
+                }
                 if($publish) { $job=$service->owned($id,$access['user']['id']);$old=$job;$old['skills']=array_column($job['skills'],'id'); }
                 return $this->form($service,$id,$old,$e->errors,422);
             }

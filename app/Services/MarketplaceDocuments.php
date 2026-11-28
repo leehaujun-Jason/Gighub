@@ -8,7 +8,7 @@ final class MarketplaceDocuments
 {
     public static function jobs(PDO $pdo, int $id): array
     {
-        $q = $pdo->prepare('SELECT id,display_name FROM job_requirement_documents WHERE job_id=? ORDER BY id');
+        $q = $pdo->prepare('SELECT id,display_name,size_bytes FROM job_requirement_documents WHERE job_id=? ORDER BY id');
         $q->execute([$id]);
         return $q->fetchAll(PDO::FETCH_ASSOC);
     }

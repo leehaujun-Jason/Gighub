@@ -13,11 +13,19 @@
 <?php $row=$bid?:[]; require dirname(__DIR__).'/partials/proposal-document.php'; ?>
 <fieldset class="gh-proposal-upload">
     <legend>Proposal document (optional)</legend>
-    <label for="bid-document">Add one document (up to 10 MB)</label>
-    <input id="bid-document" name="proposal" data-marketplace-files type="file" accept=".pdf,.docx,.xlsx,.txt,.csv">
-    <div data-file-preview></div>
+    <?php if (!empty($row['proposal_document_name'])): ?>
+        <p>The saved document stays attached unless you select a replacement and save your bid.</p>
+    <?php endif; ?>
+    <?php
+    $picker = [
+        'id' => 'bid-document', 'name' => 'proposal',
+        'label' => !empty($row['proposal_document_name']) ? 'Select a replacement document' : 'Add a proposal document',
+        'count' => 1, 'perFile' => 10 * 1048576, 'total' => 10 * 1048576,
+        'accept' => '.pdf,.docx,.xlsx,.txt,.csv', 'types' => 'PDF, DOCX, XLSX, TXT and CSV',
+    ];
+    require dirname(__DIR__) . '/partials/attachment-picker.php';
+    ?>
 </fieldset>
-<script src="assets/marketplace-documents.js?v=<?= $assetVersion('marketplace-documents.js') ?>" defer></script>
 <div class="gh-bid-actions"><button type="submit" class="gh-button gh-button-primary"><?= $resubmit?'Resubmit bid':($editing?'Save bid':'Submit bid') ?></button><a class="gh-button gh-button-secondary" href="?route=/freelancer/bids">Cancel</a></div></form>
 <?php if ($editing&&!$resubmit): ?><form class="gh-bid-withdraw" method="post" action="?route=/freelancer/bids/withdraw"><input type="hidden" name="csrf_token" value="<?= $escape($token) ?>"><input type="hidden" name="id" value="<?= (int)$bid['id'] ?>"><p>Withdraw this proposal from consideration. While the job remains open, you can edit and resubmit it from My Bids.</p><button type="submit" class="gh-button gh-button-secondary">Withdraw bid</button></form><?php endif; ?>
 </main><?php require dirname(__DIR__).'/partials/footer.php'; ?></body></html>
