@@ -1,58 +1,122 @@
 # GigHub
 
-GigHub is a freelance marketplace under active development as a Software Engineering Final Year Project. It demonstrates the workflow from posting a job and comparing proposals to reviewing deliverables, closing a contract, and handling disputes.
+GigHub is a freelance marketplace built as a Software Engineering Final Year Project. It connects Malaysian clients and freelancers through job discovery, bidding, project delivery, and dispute resolution.
 
-## Features and roles
+![PHP 8.2](https://img.shields.io/badge/PHP-8.2-777BB4?logo=php&logoColor=white)
+![MariaDB 10.4](https://img.shields.io/badge/MariaDB-10.4-003545?logo=mariadb&logoColor=white)
+![Apache](https://img.shields.io/badge/Apache-HTTP%20Server-D22128?logo=apache&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?logo=javascript&logoColor=black)
+![Composer](https://img.shields.io/badge/Composer-Dependencies-885630?logo=composer&logoColor=white)
 
-| Role | Workflows |
+![GigHub landing page with a keyword search and entry points for clients and freelancers](docs/screenshots/landing-page.png)
+
+## Project overview
+
+A client posts a brief, compares proposals, and awards the job. A freelancer can discover relevant work, discuss the brief in private chat, and submit milestones and final deliverables for review. An administrator can review evidence and resolve disputes in a separate workflow.
+
+**Academic simulation.** Wallet balances, banking, escrow, and settlement are simulated within GigHub. The application does not move real money or connect to a payment gateway. The screenshots show demonstration workflows.
+
+## Key features
+
+| Role | Implemented workflows |
 | --- | --- |
-| Client | Manage a profile, publish jobs with requirement documents, review bids and proposal attachments, award a bid, fund simulated escrow, review milestones and final work, and leave feedback. |
-| Freelancer | Manage a public profile and skills, browse and filter jobs, see skill matches, submit and manage bids, submit deliverables with labelled links, and review completed contracts. |
-| Admin | Inspect dispute evidence, contact each party in a separate private investigation thread, and make a dispute decision. |
+| Client | Post jobs with requirements and documents, review proposal attachments, award bids, fund simulated escrow, review milestone and final submissions, and request revisions. |
+| Freelancer | Manage a profile, portfolio and skills, browse jobs, see rule-based Jaccard skill matches, manage bids, and submit deliverables with files and labelled links. |
+| Admin | Triage disputes, inspect supporting evidence, contact each party in a separate private investigation chat, and record a decision. |
 
-GigHub also includes email verification, password reset, role-specific onboarding, bid-scoped chat with private attachments, notifications, mutual cancellation, and two-way reviews. Investigation chat and ordinary bid chat use separate authorization and persistence.
+- **Collaboration.** Bid-scoped chat with private attachments, notifications, mutual cancellation, and two-way reviews.
+- **Simulated funds.** Client top-ups, password-confirmed withdrawals, an append-only wallet ledger, and progressive milestone releases on eligible contracts.
+- **Account access.** Email verification, password reset, role-specific onboarding, and authorization checks for protected resources.
 
-## Stack and architecture
+## Application screenshots
 
-- PHP 8.2, PDO, MariaDB 10.4, and Apache. The development setup uses Windows and XAMPP for Apache/PHP with a separate MariaDB instance.
-- Server-rendered PHP views, CSS, and vanilla JavaScript. Composer manages PHPMailer.
-- `public/index.php` handles requests, and `bootstrap/app.php` wires routes and dependencies. Controllers coordinate requests, services enforce workflow rules and transactions, and repositories own SQL. Views and browser assets render the UI.
+### Client Workspace
 
-| Directory | Contents |
+Review job counts, active projects, pending reviews, and shortcuts.
+
+![Client Workspace](docs/screenshots/client-workspace.png)
+
+### Skill-based recommendations
+
+Explore job recommendations ranked against a freelancer’s registered skills.
+
+![Skill-based recommendations](docs/screenshots/freelancer-skill-recommendations.png)
+
+### Bid review
+
+Review an accepted proposal, delivery estimate, and attachment.
+
+![Bid review](docs/screenshots/client-bid-review.png)
+
+### Project chat
+
+Exchange messages, documents, and images in a bid conversation.
+
+![Project chat](docs/screenshots/project-chat-attachments.png)
+
+### Milestone submission history
+
+Review deliverable attempts and revision history for a milestone.
+
+![Milestone submission history](docs/screenshots/milestone-submission-history.png)
+
+### Completed project and simulated escrow
+
+View the completed project handover, simulated escrow settlement, and review.
+
+![Completed project and simulated escrow](docs/screenshots/completed-project-escrow.png)
+
+### Notifications
+
+Follow project reviews, disputes, and simulated wallet activity.
+
+![Notifications](docs/screenshots/notifications.png)
+
+### Admin dispute dossier
+
+Review the formal statements, contract parties, and milestone history for a dispute.
+
+![Admin dispute dossier](docs/screenshots/admin-dispute-dossier.png)
+
+### Dispute evidence and adjudication
+
+Inspect submitted evidence and the available simulated settlement decisions.
+
+![Dispute evidence and adjudication](docs/screenshots/admin-dispute-evidence-adjudication.png)
+
+## System architecture
+
+`Browser → public/index.php → router → controller → service → repository → MariaDB`
+
+[The public entry point](public/index.php) accepts HTTP requests, and [the bootstrap](bootstrap/app.php) wires routes and dependencies. Controllers coordinate requests, services enforce workflow rules and transactions, and repositories handle SQL through PDO. PHP views render HTML, with CSS and vanilla JavaScript handling presentation and interaction. Ordinary bid chat and Admin investigation chat have separate authorization and persistence.
+
+| Directory | Purpose |
 | --- | --- |
-| `app/` | Controllers, services, repositories, authentication helpers, mail, and views |
-| `bootstrap/` | Application composition and routes |
-| `config/` | Defaults and an example local override |
-| `database/` | Canonical schema and versioned migrations |
-| `public/` | HTTP entry point and static assets |
-| `docs/` | Design and module notes |
-| `tests/` | Offline checks and separately guarded integration harnesses |
+| [app/](app/) | Controllers, services, repositories, authentication helpers, mail, and views |
+| [bootstrap/](bootstrap/) | Application composition and routing |
+| [config/](config/) | Defaults and the example local override |
+| [database/](database/) | Canonical schema, migrations, and example grants |
+| [public/](public/) | HTTP entry point and browser assets |
+| [docs/](docs/) | Installation, design notes, and screenshots |
+| [tests/](tests/) | Offline checks and guarded integration harnesses |
 
-## Local setup
+## Technology stack
 
-1. Install PHP 8.2, Composer, Apache, and a dedicated MariaDB instance. Enable PHP `pdo_mysql`, `mbstring`, and `openssl`. The photo and chat upload paths also use `fileinfo`, GD with JPEG/PNG/WebP support, and Zip for Office document validation. Verify extensions in **Apache's PHP runtime** as well as in the CLI.
-2. Run `composer install` from the repository root. Copy `config/local.example.php` to `config/local.php`. Use your own endpoint and private application credentials. Set `database.enabled` to `true` once the database is ready. The original developer setup uses loopback port 3309. Never point this project at the damaged XAMPP MySQL instance.
-3. Create an empty application database using a local database administrator, then import `database/schema.sql` into it. The current working-tree schema includes 33 tables through Migration 014. A fresh import already contains those changes. For an existing installation, inspect its baseline and apply only the missing migrations in order after a verified backup. Some migrations are additive but cannot be replayed. Keep real dumps outside the repository and webroot.
-4. Serve the `public/` directory with Apache. On the original XAMPP layout, open [GigHub locally](http://localhost/GigHub/public/index.php). If using the parent document root, verify Apache honors the repository's access controls and denies direct requests to `config/`, `database/`, and other non-public directories. Set `verification.base_url` to the actual public base URL.
-5. Set the three private storage directories in the ignored local override. Follow the [storage setup instructions](docs/local-installation.md#configure-private-storage-and-verify). Existing installations with the original paths can keep their current files. For five-file chat uploads, size Apache/PHP request limits above 50 MB including multipart overhead and allow at least five uploads.
+| Layer | Tools |
+| --- | --- |
+| Backend | PHP 8.2 and PDO |
+| Database | MariaDB 10.4 |
+| Frontend | Server-rendered PHP, HTML, CSS, and vanilla JavaScript |
+| Local server | Apache, with XAMPP for Apache and PHP in the original Windows setup |
+| Dependencies and mail | Composer and PHPMailer |
 
-### Database permissions
+## Local installation and setup
 
-Follow the [database setup and verification instructions](docs/local-installation.md#initialize-the-database) and review the [table-level grant template](database/application-grants.example.sql). Use a separate administrator for setup. The grant template is based on the application SQL and still needs a fresh-install runtime test.
+1. Install PHP 8.2, Apache, Composer, and a dedicated MariaDB instance. Enable `pdo_mysql`, `mbstring`, `bcmath`, and `openssl`. Upload validation also uses `fileinfo`, GD with JPEG/PNG/WebP support, and Zip. Verify extensions in Apache's PHP runtime as well as the CLI.
+2. Run `composer install`. Copy [config/local.example.php](config/local.example.php) to the ignored `config/local.php` and configure your local database endpoint and application account. Keep credentials out of Git.
+3. Create an **empty** database with a separate administrator and import [database/schema.sql](database/schema.sql) using a MariaDB client that supports `DELIMITER`. The canonical schema defines **35 tables and seven triggers** and already incorporates Migrations 001–017. For an existing installation, verify its baseline, take a backup, and apply only missing migrations. Review the [table-level grant template](database/application-grants.example.sql) and the [database setup instructions](docs/local-installation.md#initialize-the-database). Fresh-install runtime verification of the grant template remains incomplete.
+4. Serve `public/` through Apache and set `verification.base_url` to the public URL. When using the original XAMPP parent document root, verify that direct HTTP access to `config/`, `database/`, and other non-public directories is blocked.
+5. Configure separate writable, canonical directories outside the checkout and document root for `avatar_storage`, `chat_attachment_storage`, `marketplace_document_storage`, and `submission_attachment_directory`. Verify the Apache PHP settings before enabling submission attachments. GigHub allows up to five deliverable files, 50 MiB per file and 100 MiB combined. Use `upload_max_filesize = 50M`, `post_max_size = 128M`, and `max_file_uploads` above five so excess uploads can be rejected by the application. See the [private storage guidance](docs/local-installation.md#configure-private-storage-and-verify) for directory access and isolation.
+6. Use disposable Client and Freelancer accounts, verify their emails, and complete onboarding. Mail is disabled in the example configuration. Configure SMTP privately if testing real email delivery. Follow the [Admin provisioning procedure](docs/local-installation.md#provision-the-first-admin) and the [skills catalogue procedure](docs/skills-catalogue-plan.md).
 
-### Safe demo accounts
-
-Use public registration for disposable Client and Freelancer accounts, verify their emails, and complete onboarding. For real verification and password-reset emails, configure SMTP privately in the ignored override. Mail is disabled in the example. Follow the [local Admin provisioning procedure](docs/local-installation.md#provision-the-first-admin) for the first administrator, and the [controlled skills catalogue procedure](docs/skills-catalogue-plan.md) for skills.
-
-## Screenshots
-
-Screenshots can be added using synthetic accounts and sample content.
-
-- Public marketplace and job details
-- Client job management and bid review
-- Freelancer profile and milestone workspace
-- Admin dispute dossier with synthetic evidence
-
-## Academic scope
-
-GigHub is an academic prototype. Wallet balances, escrow, and settlement are simulated inside the application. There is no payment gateway or real transfer of money. Isolated checks covered schema import, scoped grants, Admin login, and Client and Freelancer registration up to pending verification. Full fresh-install workflow verification is still incomplete.
+For the full configuration and verification workflow, see the [local installation guide](docs/local-installation.md).
